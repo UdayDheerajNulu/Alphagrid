@@ -1,0 +1,99 @@
+{
+  "government_initiatives_for_gst_and_tax_a": {
+    "keywords": [
+      "gst",
+      "tax administration",
+      "cbec",
+      "government initiatives"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [
+      "SBIN",
+      "ONGC"
+    ]
+  },
+  "repositioning_of_interest_rates_and_bond": {
+    "keywords": [
+      "repo rate",
+      "interest rates",
+      "bond market"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [
+      "SBIN"
+    ]
+  },
+  "climate_change_regulations": {
+    "keywords": [
+      "climate change",
+      "carbon emission",
+      "india",
+      "china"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [],
+    "vulnerable_symbols": [
+      "RVNL",
+      "BEL",
+      "NTPC"
+    ],
+    "source": "EOD theme discovery from headlines",
+    "discovered_at": "2026-06-26T15:15:14+05:30"
+  },
+  "pharmaceutical_contract_manufacturing_bo": {
+    "keywords": [
+      "laurus labs",
+      "contract manufacturing",
+      "cdmo"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [
+      "LAURUSLABS"
+    ],
+    "vulnerable_symbols": [],
+    "source": "EOD theme discovery from headlines",
+    "discovered_at": "2026-06-26T15:15:14+05:30"
+  },
+  "automation_and_job_market_shift": {
+    "keywords": [
+      "automation",
+      "jobs",
+      "india",
+      "world bank"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [],
+    "vulnerable_symbols": [
+      "PAYTM",
+      "INFY"
+    ],
+    "source": "EOD theme discovery from headlines",
+    "discovered_at": "2026-06-26T15:15:14+05:30"
+  },
+  "automation_disrupting_jobs_market": {
+    "keywords": [
+      "automation",
+      "technology"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [],
+    "vulnerable_symbols": [
+      "ONGC"
+    ],
+    "source": "EOD theme discovery from headlines",
+    "discovered_at": "2026-06-30T15:53:40+05:30"
+  },
+  "bond_market_stability": {
+    "keywords": [
+      "bond market",
+      "interest rates"
+    ],
+    "vulnerable_segments": [],
+    "beneficiary_symbols": [],
+    "vulnerable_symbols": [
+      "ONGC"
+    ],
+    "source": "EOD theme discovery from headlines",
+    "discovered_at": "2026-07-05T09:43:06+05:30"
+  }
+}

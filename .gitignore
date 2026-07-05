@@ -1,0 +1,17 @@
+# Secrets — never commit
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Local data / logs
+logs/
+database/trades.db
+database/scrip_master.json
+
+# OS
+.DS_Store
+
+.claude

@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AlphaGrid V2 — Paper Trading</title>
+<style>
+  :root {
+    --bg: #0b0e14; --panel: #141a24; --panel2: #1b2430; --line: #263040;
+    --txt: #e6edf3; --muted: #8b97a7; --green: #2ecc71; --red: #ff5d5d;
+    --amber: #f5a623; --blue: #4aa3ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--txt);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 22px;
+    background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .5px; }
+  .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .pill.run { background: rgba(46,204,113,.15); color: var(--green); }
+  .pill.halt { background: rgba(255,93,93,.15); color: var(--red); }
+  .spacer { flex: 1; }
+  .banner { background: rgba(245,166,35,.12); color: var(--amber); text-align: center;
+    padding: 6px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--line); }
+  .kill { background: var(--red); color: #fff; border: none; padding: 9px 16px;
+    border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .kill:hover { filter: brightness(1.1); }
+  main { padding: 20px; max-width: 1280px; margin: 0 auto; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .card .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+  .card .value { font-size: 22px; font-weight: 700; margin-top: 6px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+  section { margin-top: 22px; }
+  section h2 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: right; padding: 9px 12px; font-size: 13px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; background: var(--panel2); }
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--txt); }
+  tr:last-child td { border-bottom: none; }
+  .badge { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+  .badge.LONG, .badge.BUY, .badge.BULLISH, .badge.CE { background: rgba(46,204,113,.16); color: var(--green); }
+  .badge.SHORT, .badge.SELL, .badge.BEARISH, .badge.PE { background: rgba(245,166,35,.16); color: var(--amber); }
+  .badge.HOLD, .badge.NEUTRAL, .badge.NOT_EVALUATED { background: rgba(139,151,167,.16); color: var(--muted); }
+  .badge.HALT_ALL { background: rgba(255,93,93,.18); color: var(--red); }
+  .empty { color: var(--muted); padding: 16px; text-align: center; }
+  #agentTable th, #agentTable td { text-align: left; vertical-align: top; }
+  #agentTable td.detail { color: var(--muted); max-width: 620px; }
+  canvas { width: 100%; height: 90px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; margin: 8px 0; flex-wrap: wrap; }
+  .toolbar input { background: var(--panel2); border: 1px solid var(--line); color: var(--txt);
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; min-width: 200px; }
+  .scrollbox { max-height: 460px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+  .scrollbox table { border: none; border-radius: 0; }
+  .scrollbox thead th { position: sticky; top: 0; z-index: 1; }
+  tr.watchrow { cursor: pointer; } tr.watchrow:hover td { background: var(--panel2); }
+  .spark { display: block; }
+  .log { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; }
+  .logitem { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+  .logitem .top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .logitem .note { margin-top: 5px; font-size: 13px; color: var(--txt); }
+  .logitem .agents { margin-top: 5px; font-size: 12px; color: var(--muted); }
+  .chip { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; font-size: 11px; }
+  .selchart { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .selchart .close { float: right; cursor: pointer; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--blue); font-size: 12px; }
+  details pre { white-space: pre-wrap; font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+  .modebadge { padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); }
+  .modebadge.LONG { background: rgba(46,204,113,.16); color: var(--green); }
+  .modebadge.SHORT { background: rgba(245,166,35,.16); color: var(--amber); }
+  .modebadge.PAIRS { background: rgba(74,163,255,.16); color: var(--blue); }
+  .modebadge.MONITOR, .modebadge.HIGH_VOL { background: rgba(139,151,167,.16); color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin: 8px 0 18px; }
+  .tabs button { background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+    padding: 8px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .tabs button.active { background: var(--panel2); color: var(--txt); border-color: var(--blue); }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .reco { color: var(--muted); font-style: italic; }
+  td.wrap { white-space: normal; max-width: 320px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ AlphaGrid V2</h1>
+  <span id="statusPill" class="pill run">CONNECTING…</span>
+  <span id="phase" class="meta"></span>
+  <div class="spacer"></div>
+  <span id="flow" class="meta"></span>
+  <span id="regime" class="meta"></span>
+  <span id="vix" class="meta"></span>
+  <span id="modeBadge" class="modebadge MONITOR" title="Active entry mode this cycle — LONG/SHORT can open positions, PAIRS trades StatArb, MONITOR opens nothing.">MODE —</span>
+  <button class="kill" onclick="kill()">■ KILL SWITCH</button>
+</header>
+<div class="banner">PAPER TRADING — no real orders are placed. Simulated mark-to-market P&amp;L.</div>
+<div id="degradedBanner" class="banner" style="display:none; background:rgba(255,93,93,.14); color:var(--red);"></div>
+
+<main>
+  <div class="tabs">
+    <button id="tabDashboardBtn" class="active" onclick="showTab('dashboard')">Dashboard</button>
+    <button id="tabDataBtn" onclick="showTab('data')">Data</button>
+  </div>
+
+  <div id="dashboardView">
+  <div class="cards">
+    <div class="card"><div class="label">Equity</div><div id="equity" class="value">—</div><div id="capital" class="meta"></div></div>
+    <div class="card"><div class="label">Total P&amp;L</div><div id="pnl" class="value">—</div><div id="pnlPct" class="meta"></div></div>
+    <div class="card"><div class="label">Realized (net of costs)</div><div id="realized" class="value">—</div><div id="realizedGross" class="meta"></div></div>
+    <div class="card"><div class="label">Unrealized</div><div id="unrealized" class="value">—</div></div>
+    <div class="card"><div class="label">Cash</div><div id="cash" class="value">—</div></div>
+    <div class="card"><div class="label">Fees Paid</div><div id="fees" class="value">—</div></div>
+    <div class="card"><div class="label">Drawdown</div><div id="dd" class="value">—</div></div>
+    <div class="card"><div class="label">Trades (W/L)</div><div id="trades" class="value">—</div></div>
+  </div>
+
+  <section>
+    <h2>Equity curve</h2>
+    <canvas id="chart" width="1240" height="90"></canvas>
+  </section>
+
+  <section>
+    <h2>Agent activity (last cycle)</h2>
+    <div class="card" style="margin-bottom:12px;">
+      <div id="activityNote" class="value" style="font-size:15px;">Waiting for first decision cycle…</div>
+      <div id="activityMeta" class="meta"></div>
+    </div>
+    <table id="agentTable" style="text-align:left;">
+      <thead><tr><th style="text-align:left;">Agent</th><th style="text-align:left;">Verdict</th><th style="text-align:left;">Detail</th></tr></thead>
+      <tbody id="agentBody"><tr><td class="empty" colspan="3">Waiting for first decision cycle…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Decision log (every cycle)</h2>
+    <div id="log" class="log"><div class="empty">Waiting for first decision cycle…</div></div>
+  </section>
+
+  <section id="selSection" style="display:none;">
+    <h2>Selected symbol</h2>
+    <div class="selchart">
+      <span class="close" onclick="clearSelection()">✕ close</span>
+      <div id="selTitle" class="value" style="font-size:16px;">—</div>
+      <div id="selMeta" class="meta"></div>
+      <canvas id="selCanvas" width="1240" height="160" style="height:160px;margin-top:10px;"></canvas>
+    </div>
+  </section>
+
+  <section>
+    <h2>Universe — live ticks <span id="watchCount" class="meta"></span></h2>
+    <div class="toolbar">
+      <input id="watchSearch" placeholder="Search symbol…" oninput="renderWatch()" />
+      <span class="meta">Click a row to chart it.</span>
+    </div>
+    <div class="scrollbox">
+      <table id="watchTable">
+        <thead><tr>
+          <th class="sortable" onclick="setSort('symbol')">Symbol</th>
+          <th>Sector</th>
+          <th class="sortable" onclick="setSort('ltp')">LTP</th>
+          <th class="sortable" onclick="setSort('pct')">% Chg</th>
+          <th>Trend</th>
+        </tr></thead>
+        <tbody id="watchBody"><tr><td class="empty" colspan="5">Waiting for first tick…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Open positions</h2>
+    <table id="posTable">
+      <thead><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>LTP</th><th>P&amp;L ₹</th><th>P&amp;L %</th><th>Stop</th><th>Target</th></tr></thead>
+      <tbody id="posBody"><tr><td class="empty" colspan="9">No open positions</td></tr></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Recent fills</h2>
+    <table id="fillTable">
+      <thead><tr><th>Time</th><th>Symbol</th><th>Action</th><th>Side</th><th>Qty</th><th>Price</th><th>Realized (net)</th></tr></thead>
+      <tbody id="fillBody"><tr><td class="empty" colspan="7">No fills yet</td></tr></tbody>
+    </table>
+  </section>
+
+  <section id="optBookSection" style="border-top:2px solid var(--blue); padding-top:18px; margin-top:8px;">
+    <h2>Options book <span class="meta">(Track 8 — separate paper pool, directional long-premium CE/PE; never mixed into the equity numbers above)</span></h2>
+    <div class="cards">
+      <div class="card"><div class="label">Options Equity</div><div id="optEquity" class="value">—</div><div id="optCapital" class="meta"></div></div>
+      <div class="card"><div class="label">Options Total P&amp;L</div><div id="optPnl" class="value">—</div><div id="optPnlPct" class="meta"></div></div>
+      <div class="card"><div class="label">Options Realized (net)</div><div id="optRealized" class="value">—</div><div id="optRealizedGross" class="meta"></div></div>
+      <div class="card"><div class="label">Options Unrealized</div><div id="optUnrealized" class="value">—</div></div>
+      <div class="card"><div class="label">Options Trades (W/L)</div><div id="optTrades" class="value">—</div></div>
+    </div>
+    <table id="optPosTable" style="margin-top:12px;">
+      <thead><tr><th>Symbol</th><th>Underlying</th><th>Type</th><th>Lots</th><th>Entry</th><th>LTP</th><th>P&amp;L ₹</th><th>P&amp;L %</th><th>Stop</th><th>Target</th></tr></thead>
+      <tbody id="optPosBody"><tr><td class="empty" colspan="10">No open option positions</td></tr></tbody>
+    </table>
+  </section>
+  </div>
+
+  <div id="dataView" style="display:none;">
+    <section>
+      <h2>Per-cycle decision history (durable — survives a restart)</h2>
+      <p class="hint">Every agent's input/output and what got finalized, one row per decision cycle.
+        For raw SQL on this data, open <code>database/trades.db</code> (table <code>cycles</code>) in
+        <a href="https://sqlitebrowser.org/dl/" target="_blank" rel="noopener" style="color:var(--blue)">DB Browser for SQLite</a>.</p>
+      <div class="scrollbox">
+        <table id="cyclesTable">
+          <thead><tr>
+            <th>Time</th><th>Phase</th><th>Regime</th><th>Flow</th><th>Mode</th>
+            <th>Sentiment</th><th>Theme matched</th><th>Confirmed</th><th>Vetoed</th><th>Note</th>
+          </tr></thead>
+          <tbody id="cyclesBody"><tr><td class="empty" colspan="10">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Options chain — ATM±n, read-only <span class="meta">(Track 5, phase 1 — no trading)</span></h2>
+      <p class="hint">NIFTY/BANKNIFTY nearest-expiry strikes around at-the-money. Validates option data
+        quality (LTP + open interest) before any paper options engine is built on top of it.</p>
+      <div class="scrollbox">
+        <table id="optionsTable">
+          <thead><tr>
+            <th>Underlying</th><th>Expiry</th><th>Strike</th><th>Type</th><th>LTP</th><th>Open interest</th>
+          </tr></thead>
+          <tbody id="optionsBody"><tr><td class="empty" colspan="6">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Tracked themes — winners, losers &amp; freshness</h2>
+      <p class="hint">Themes are kept indefinitely once discovered (never silently dropped); "last seen"
+        shows whether a theme is still backed by recent news, or just an old standing entry.</p>
+      <div class="scrollbox">
+        <table id="themesTable">
+          <thead><tr>
+            <th>Theme</th><th>Source</th><th>Discovered</th><th>Last seen in news</th>
+            <th>Keywords</th><th>Winners (LONG)</th><th>Losers (SHORT)</th>
+          </tr></thead>
+          <tbody id="themesBody"><tr><td class="empty" colspan="7">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+const inr = (v) => "₹" + Number(v).toLocaleString("en-IN", {maximumFractionDigits: 0});
+const inr2 = (v) => "₹" + Number(v).toLocaleString("en-IN", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const cls = (v) => v > 0 ? "pos" : (v < 0 ? "neg" : "");
+const signed = (v) => (v >= 0 ? "+" : "") + inr2(v);
+const esc = (s) => (s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+// --- client-side per-token price history (for sparklines + selected chart) ---
+const BUF_MAX = 80;
+const buf = {};        // token -> [prices]
+const firstPx = {};    // token -> first observed price (for % change)
+let lastPrices = {}, symbolMap = {}, sectorMap = {};
+let sortKey = "symbol", sortDir = 1, selectedToken = null;
+
+function pushPrices(prices) {
+  for (const [t, p] of Object.entries(prices)) {
+    if (!(t in firstPx)) firstPx[t] = p;
+    (buf[t] = buf[t] || []).push(p);
+    if (buf[t].length > BUF_MAX) buf[t].shift();
+  }
+  lastPrices = prices;
+}
+
+function sparkSVG(arr, w = 120, h = 26) {
+  if (!arr || arr.length < 2) return "";
+  const pts = arr.slice(-48);
+  const min = Math.min(...pts), max = Math.max(...pts), rng = (max - min) || 1;
+  const step = w / (pts.length - 1);
+  const d = pts.map((v, i) => `${(i*step).toFixed(1)},${(h - ((v-min)/rng)*(h-4) - 2).toFixed(1)}`).join(" ");
+  const up = pts[pts.length-1] >= pts[0];
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${up?'#2ecc71':'#ff5d5d'}" stroke-width="1.5" points="${d}"/></svg>`;
+}
+
+function setSort(k) { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = (k==="symbol")?1:-1; } renderWatch(); }
+function selectRow(t) { selectedToken = t; document.getElementById("selSection").style.display = "block"; renderSelected(); }
+function clearSelection() { selectedToken = null; document.getElementById("selSection").style.display = "none"; }
+
+function renderWatch() {
+  const wbody = document.getElementById("watchBody");
+  const tokens = Object.keys(lastPrices).filter(t => symbolMap[t] !== "INDIA VIX");
+  document.getElementById("watchCount").textContent = tokens.length ? `(${tokens.length} names)` : "";
+  if (!tokens.length) { wbody.innerHTML = '<tr><td class="empty" colspan="5">Waiting for first tick…</td></tr>'; return; }
+  const q = (document.getElementById("watchSearch").value || "").trim().toUpperCase();
+  let rows = tokens.map(t => {
+    const sym = symbolMap[t] || t, ltp = lastPrices[t], base = firstPx[t] || ltp;
+    const pct = base ? ((ltp - base) / base) * 100 : 0;
+    return { token: t, symbol: sym, sector: sectorMap[sym] || "", ltp, pct };
+  });
+  if (q) rows = rows.filter(r => r.symbol.toUpperCase().includes(q));
+  rows.sort((a, b) => {
+    let r = (sortKey === "symbol") ? a.symbol.localeCompare(b.symbol) : (a[sortKey] - b[sortKey]);
+    return r * sortDir;
+  });
+  wbody.innerHTML = rows.map(r => `
+    <tr class="watchrow" onclick="selectRow('${r.token}')">
+      <td>${r.symbol}</td>
+      <td style="color:var(--muted)">${r.sector}</td>
+      <td>${inr2(r.ltp)}</td>
+      <td class="${cls(r.pct)}">${(r.pct>=0?"+":"")}${r.pct.toFixed(2)}%</td>
+      <td>${sparkSVG(buf[r.token])}</td>
+    </tr>`).join("");
+}
+
+function renderSelected() {
+  if (!selectedToken) return;
+  const sym = symbolMap[selectedToken] || selectedToken, arr = buf[selectedToken] || [];
+  const ltp = lastPrices[selectedToken], base = firstPx[selectedToken] || ltp;
+  const pct = base ? ((ltp - base) / base) * 100 : 0;
+  document.getElementById("selTitle").textContent = sym + "  " + inr2(ltp);
+  const sm = document.getElementById("selMeta");
+  sm.textContent = `${(pct>=0?"+":"")}${pct.toFixed(2)}% since first tick · ${arr.length} points`;
+  sm.className = "meta " + cls(pct);
+  const cv = document.getElementById("selCanvas"), ctx = cv.getContext("2d");
+  ctx.clearRect(0,0,cv.width,cv.height);
+  if (arr.length < 2) return;
+  const min = Math.min(...arr), max = Math.max(...arr), rng = (max-min)||1;
+  ctx.beginPath();
+  arr.forEach((v,i) => { const x=(i/(arr.length-1))*cv.width, y=cv.height-((v-min)/rng)*(cv.height-16)-8; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+  ctx.strokeStyle = arr[arr.length-1] >= arr[0] ? "#2ecc71" : "#ff5d5d"; ctx.lineWidth = 2; ctx.stroke();
+}
+
+async function refreshState() {
+  try {
+    const s = await (await fetch("/api/state")).json();
+    const pill = document.getElementById("statusPill");
+    if (s.trading_enabled) { pill.className = "pill run"; pill.textContent = "RUNNING"; }
+    else { pill.className = "pill halt"; pill.textContent = "HALTED" + (s.halt_reason ? " — " + s.halt_reason : ""); }
+    document.getElementById("phase").textContent = "Phase: " + s.market_phase;
+    document.getElementById("regime").textContent = "Regime: " + s.regime;
+    document.getElementById("vix").textContent = "VIX: " + s.vix;
+    const fb = s.flow_bias || {};
+    document.getElementById("flow").textContent = "Flow: " + (fb.bias || "—");
+    const mode = (s.agent_activity && s.agent_activity.entry_mode) || "—";
+    const mb = document.getElementById("modeBadge");
+    mb.textContent = "MODE " + mode;
+    mb.className = "modebadge " + mode.replace(/[^A-Z_]/g, "");
+
+    // Feed-degradation circuit breaker: a broken-tunnel day is flagged so its result
+    // reads as "feed down, not a valid test" rather than a misleading loss.
+    const dbn = document.getElementById("degradedBanner");
+    if (s.data_degraded) {
+      const pct = Math.round((s.feed_degraded_fraction || 0) * 100);
+      dbn.style.display = "block";
+      dbn.textContent = "⚠ DATA DEGRADED — live feed was stale " + pct + "% of the session; "
+        + "new entries halted. Today's P&L is NOT a valid strategy test (feed/tunnel issue).";
+    } else {
+      dbn.style.display = "none";
+    }
+
+    document.getElementById("equity").textContent = inr(s.equity);
+    document.getElementById("capital").textContent = "start " + inr(s.start_capital);
+    const pnl = document.getElementById("pnl");
+    pnl.textContent = signed(s.total_pnl); pnl.className = "value " + cls(s.total_pnl);
+    const pnlPct = document.getElementById("pnlPct");
+    pnlPct.textContent = (s.total_pnl_pct >= 0 ? "+" : "") + s.total_pnl_pct + "%";
+    pnlPct.className = "meta " + cls(s.total_pnl_pct);
+    const rz = document.getElementById("realized"); rz.textContent = signed(s.realized_pnl_net); rz.className = "value " + cls(s.realized_pnl_net);
+    let rzMeta = "gross " + signed(s.realized_pnl) + " (before brokerage/STT/GST)";
+    if (s.data_quality_exits) {
+      rzMeta += " · excl. " + signed(s.data_quality_pnl) + " data-quality cost ("
+        + s.data_quality_exits + " stale exit" + (s.data_quality_exits > 1 ? "s" : "") + ")";
+    }
+    document.getElementById("realizedGross").textContent = rzMeta;
+    const uz = document.getElementById("unrealized"); uz.textContent = signed(s.unrealized_pnl); uz.className = "value " + cls(s.unrealized_pnl);
+    document.getElementById("cash").textContent = inr(s.cash);
+    document.getElementById("fees").textContent = inr2(s.total_fees);
+    document.getElementById("dd").textContent = s.drawdown_pct + "%";
+    document.getElementById("trades").textContent = s.trade_count + " (" + s.wins + "/" + s.losses + ")";
+
+    symbolMap = s.symbol_map || {};
+    pushPrices(s.prices || {});
+
+    const body = document.getElementById("posBody");
+    if (!s.positions.length) {
+      body.innerHTML = '<tr><td class="empty" colspan="9">No open positions</td></tr>';
+    } else {
+      body.innerHTML = s.positions.map(p => `
+        <tr><td>${p.symbol}</td>
+          <td><span class="badge ${p.side}">${p.side}</span></td>
+          <td>${Math.abs(p.qty)}</td><td>${inr2(p.entry)}</td><td>${inr2(p.ltp)}</td>
+          <td class="${cls(p.pnl)}">${signed(p.pnl)}</td><td class="${cls(p.pnl_pct)}">${p.pnl_pct}%</td>
+          <td>${inr2(p.stop_loss)}</td><td>${inr2(p.take_profit)}</td></tr>`).join("");
+    }
+    renderAgentCard(s.agent_activity || {});
+    renderSelected();
+    renderOptionsBook(s.options, s.options_enabled);
+  } catch (e) { /* server warming up */ }
+}
+
+function renderOptionsBook(o, enabled) {
+  const sec = document.getElementById("optBookSection");
+  if (!enabled || !o) { sec.style.display = "none"; return; }
+  sec.style.display = "block";
+
+  document.getElementById("optEquity").textContent = inr(o.equity);
+  document.getElementById("optCapital").textContent = "start " + inr(o.start_capital);
+  const pnl = document.getElementById("optPnl");
+  pnl.textContent = signed(o.total_pnl); pnl.className = "value " + cls(o.total_pnl);
+  const pnlPct = document.getElementById("optPnlPct");
+  pnlPct.textContent = (o.total_pnl_pct >= 0 ? "+" : "") + o.total_pnl_pct + "%";
+  pnlPct.className = "meta " + cls(o.total_pnl_pct);
+  const rz = document.getElementById("optRealized"); rz.textContent = signed(o.realized_pnl_net); rz.className = "value " + cls(o.realized_pnl_net);
+  let rzMeta = "gross " + signed(o.realized_pnl) + " (before brokerage/STT/GST)";
+  if (o.data_quality_exits) {
+    rzMeta += " · excl. " + signed(o.data_quality_pnl) + " data-quality cost ("
+      + o.data_quality_exits + " stale exit" + (o.data_quality_exits > 1 ? "s" : "") + ")";
+  }
+  document.getElementById("optRealizedGross").textContent = rzMeta;
+  const uz = document.getElementById("optUnrealized"); uz.textContent = signed(o.unrealized_pnl); uz.className = "value " + cls(o.unrealized_pnl);
+  document.getElementById("optTrades").textContent = o.trade_count + " (" + o.wins + "/" + o.losses + ")";
+
+  const body = document.getElementById("optPosBody");
+  if (!o.positions || !o.positions.length) {
+    body.innerHTML = '<tr><td class="empty" colspan="10">No open option positions</td></tr>';
+  } else {
+    body.innerHTML = o.positions.map(p => `
+      <tr><td>${p.symbol}</td><td>${p.underlying}</td>
+        <td><span class="badge ${p.opt_type}">${p.opt_type}</span></td>
+        <td>${p.lots}</td><td>${inr2(p.entry)}</td><td>${inr2(p.ltp)}</td>
+        <td class="${cls(p.pnl)}">${signed(p.pnl)}</td><td class="${cls(p.pnl_pct)}">${p.pnl_pct}%</td>
+        <td>${inr2(p.stop_loss)}</td><td>${inr2(p.take_profit)}</td></tr>`).join("");
+  }
+}
+
+function badge(v) { return `<span class="badge ${(v||"").replace(/[^A-Z_]/gi,'')}">${v||"—"}</span>`; }
+
+function renderAgentCard(act) {
+  document.getElementById("activityNote").textContent = act.note || "Waiting for first decision cycle…";
+  const bits = [];
+  if (act.ts) bits.push(act.ts.slice(11,19) + " IST");
+  if (act.regime) bits.push("regime=" + act.regime);
+  if (act.flow_bias) bits.push("flow=" + act.flow_bias);
+  if (act.vix !== undefined) bits.push("vix=" + act.vix);
+  if (act.feed_age_seconds != null) bits.push("feed " + act.feed_age_seconds + "s" + (act.feed_age_seconds > 30 ? " ⚠STALE" : " 🟢"));
+  const conf = act.technical_confirmed || [];
+  bits.push(conf.length ? ("✅ orders placed: " + conf.join(", ")) : "no orders placed this cycle");
+  document.getElementById("activityMeta").textContent = bits.join("  ·  ");
+
+  const abody = document.getElementById("agentBody");
+  if (!act.ts) { abody.innerHTML = '<tr><td class="empty" colspan="3">Waiting for first decision cycle…</td></tr>'; return; }
+  const themes = (act.supply_chain_themes || []).join(", ");
+  // A SELL (or BUY) verdict here is the agent's *recommendation*; it only becomes a
+  // real order when it matches the active mode (LONG wants BUY, SHORT wants SELL) and
+  // then survives price-action confirmation + caps below. Make that explicit instead
+  // of letting a recommendation badge look like a placed trade.
+  const sentTraded = (act.entry_mode === "LONG" && act.sentiment_action === "BUY") ||
+                      (act.entry_mode === "SHORT" && act.sentiment_action === "SELL");
+  const sentNote = (act.sentiment_action && act.sentiment_action !== "HOLD" && !sentTraded)
+    ? `<b>Recommendation only</b> — mode is ${esc(act.entry_mode || "—")}, so this was NOT placed as an order. `
+    : "";
+  const sentDetail = sentNote +
+    (act.sentiment_catalyst && act.sentiment_catalyst !== "STANDARD" ? "[" + act.sentiment_catalyst + "] " : "") +
+    (act.sentiment_reasoning || "—") +
+    (act.sentiment_theme ? " | Theme: " + act.sentiment_theme : "") +
+    ((act.sentiment_targets && act.sentiment_targets.length) ? " | Picks: " + act.sentiment_targets.join(", ") : "") +
+    ((act.skipped_not_streamed && act.skipped_not_streamed.length) ? " | ⚠ not streamed: " + act.skipped_not_streamed.join(", ") : "") +
+    ((act.awaiting_price && act.awaiting_price.length) ? " | ⏳ awaiting price: " + act.awaiting_price.join(", ") : "");
+  const supDetail = "(theme reporter — deterministic, no LLM; trading happens via the always-watch price-action scan below, not this verdict) " +
+    (act.supply_chain_reasoning || "—") +
+    ((act.supply_chain_targets && act.supply_chain_targets.length) ? " | Names: " + act.supply_chain_targets.join(", ") : "") +
+    ((act.theme_matched && act.theme_matched.length) ? " | Matched theme(s): " + act.theme_matched.join(", ") : "") +
+    (themes ? " | All tracked themes: " + themes : "");
+  const vet = act.technical_vetoed || [];
+  const vetStr = vet.map(v => Array.isArray(v) ? v[0] + " (" + v[1] + ")" : v).join("; ");
+  const techVerdict = conf.length ? "CONFIRM" : (vet.length ? "VETO" : "—");
+  const techDetail = (conf.length ? "✅ confirmed &amp; ORDERED: " + conf.join(", ") : "no price-confirmed entries this cycle") +
+    (vet.length ? " | ⛔ vetoed (not traded): " + vetStr : "");
+  const modeLine = `Active mode: <b>${esc(act.entry_mode || "—")}</b> — ` + ({
+    LONG: "only BUY recommendations matching price action can open positions.",
+    SHORT: "only SELL recommendations matching price action can open positions.",
+    PAIRS: "StatArb pairs trade; news/theme BUY-SELL picks are recommendations only.",
+    MONITOR: "no new positions opened this cycle, regardless of what agents recommend.",
+    HIGH_VOL: "no new positions opened this cycle, regardless of what agents recommend.",
+  }[act.entry_mode] || "agents below are recommendations, not orders, until confirmed.");
+  const rows = [
+    ["MacroRiskAgent", (act.note||"").includes("HALT_ALL") ? "HALT_ALL" : "HOLD", act.macro_reasoning || "—", ""],
+    ["RegimeClassifierAgent", act.regime || "—", "VIX " + (act.vix ?? "—") + " → " + (act.regime || "—") + (act.flow_bias ? " · flow " + act.flow_bias + " → " + (act.entry_mode||"") : "") + "<br>" + modeLine, ""],
+    ["NewsSentimentAgent (primary)", act.sentiment_action || "—", sentDetail, rawBlock(act)],
+    ["SupplyChainImpactAgent", act.supply_chain_action || "NOT_EVALUATED", supDetail, ""],
+    ["PriceActionLayer (technical) — places the actual orders", techVerdict, techDetail, ""],
+    ["StatArbAgent", act.statarb_action || "—", act.statarb_reasoning || "—", ""],
+  ];
+  abody.innerHTML = rows.map(([name, verdict, detail, extra]) =>
+    `<tr><td>${name}</td><td>${badge(verdict)}</td><td class="detail">${detail}${extra}</td></tr>`).join("");
+}
+
+function rawBlock(act) {
+  const hl = act.sentiment_headlines || "", raw = act.sentiment_raw_llm || "";
+  if (!hl && !raw) return "";
+  return `<details><summary>raw headlines &amp; LLM output</summary>` +
+    (hl ? `<pre><b>Headlines:</b>\n${esc(hl)}</pre>` : "") +
+    (raw ? `<pre><b>LLM said:</b>\n${esc(raw)}</pre>` : "") + `</details>`;
+}
+
+async function refreshLog() {
+  try {
+    const d = await (await fetch("/api/agent_log?limit=40")).json();
+    const box = document.getElementById("log");
+    if (!d.cycles || !d.cycles.length) { box.innerHTML = '<div class="empty">Waiting for first decision cycle…</div>'; return; }
+    box.innerHTML = d.cycles.map(c => {
+      const top = [c.ts ? c.ts.slice(11,19) : "", c.phase, "regime " + (c.regime||"—"),
+                   "flow " + (c.flow_bias||"—"), c.entry_mode ? "mode " + c.entry_mode : ""].filter(Boolean)
+                   .map(x => `<span class="chip">${esc(x)}</span>`).join(" ");
+      const agents = [
+        c.sentiment_action ? "Sentiment " + c.sentiment_action + ((c.sentiment_targets&&c.sentiment_targets.length)?" ["+c.sentiment_targets.join(",")+"]":"") : "",
+        c.supply_chain_action && c.supply_chain_action !== "NOT_EVALUATED" ? "Supply " + c.supply_chain_action : "",
+        (c.technical_confirmed&&c.technical_confirmed.length)?"✅ confirmed "+c.technical_confirmed.join(","):"",
+        (c.technical_vetoed&&c.technical_vetoed.length)?"⛔ vetoed "+c.technical_vetoed.map(v=>Array.isArray(v)?v[0]:v).join(","):"",
+        c.statarb_action && c.statarb_action !== "HOLD" ? "StatArb " + c.statarb_action : "",
+        (c.skipped_not_streamed&&c.skipped_not_streamed.length)?"⚠ not streamed: "+c.skipped_not_streamed.join(","):"",
+        (c.feed_age_seconds!=null && c.feed_age_seconds>30)?"⚠ feed stale "+c.feed_age_seconds+"s":"",
+      ].filter(Boolean).join("  ·  ");
+      return `<div class="logitem"><div class="top">${top}</div>
+        <div class="note">${esc(c.note || "")}</div>
+        ${agents ? `<div class="agents">${esc(agents)}</div>` : ""}</div>`;
+    }).join("");
+  } catch (e) {}
+}
+
+async function refreshFills() {
+  try {
+    const d = await (await fetch("/api/trades?limit=25")).json();
+    const body = document.getElementById("fillBody");
+    if (!d.fills.length) { body.innerHTML = '<tr><td class="empty" colspan="7">No fills yet</td></tr>'; return; }
+    body.innerHTML = d.fills.map(f => `
+      <tr><td>${(f.ts || "").slice(11,19)}</td><td>${f.symbol}</td><td>${f.action}</td>
+        <td>${f.side}</td><td>${f.qty}</td><td>${inr2(f.price)}</td>
+        <td class="${cls(f.realized_pnl)}">${f.realized_pnl ? signed(f.realized_pnl) : "—"}</td></tr>`).join("");
+  } catch (e) {}
+}
+
+async function refreshChart() {
+  try {
+    const d = await (await fetch("/api/equity?limit=300")).json();
+    const pts = d.series.map(p => p.equity);
+    const cv = document.getElementById("chart"), ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    if (pts.length < 2) return;
+    const min = Math.min(...pts), max = Math.max(...pts), rng = (max - min) || 1;
+    ctx.beginPath();
+    pts.forEach((v, i) => { const x=(i/(pts.length-1))*cv.width, y=cv.height-((v-min)/rng)*(cv.height-10)-5; i?ctx.lineTo(x,y):ctx.moveTo(x,y); });
+    ctx.strokeStyle = pts[pts.length-1] >= pts[0] ? "#2ecc71" : "#ff5d5d"; ctx.lineWidth = 2; ctx.stroke();
+  } catch (e) {}
+}
+
+async function kill() {
+  if (!confirm("Square off ALL positions and halt trading for the day?")) return;
+  await fetch("/api/kill", { method: "POST" });
+  refreshState();
+}
+
+async function loadUniverse() {
+  try { sectorMap = (await (await fetch("/api/universe")).json()).sectors || {}; } catch (e) {}
+}
+
+// --- Data tab: durable per-cycle history + tracked themes ---
+let activeTab = "dashboard";
+function showTab(tab) {
+  activeTab = tab;
+  document.getElementById("dashboardView").style.display = tab === "dashboard" ? "" : "none";
+  document.getElementById("dataView").style.display = tab === "data" ? "" : "none";
+  document.getElementById("tabDashboardBtn").className = tab === "dashboard" ? "active" : "";
+  document.getElementById("tabDataBtn").className = tab === "data" ? "active" : "";
+  if (tab === "data") { refreshCycles(); refreshThemes(); refreshOptions(); }
+}
+
+async function refreshOptions() {
+  try {
+    const d = await (await fetch("/api/options")).json();
+    const body = document.getElementById("optionsBody");
+    if (!d.chain || !d.chain.length) { body.innerHTML = '<tr><td class="empty" colspan="6">No option chain resolved yet (needs a live broker session + spot price).</td></tr>'; return; }
+    body.innerHTML = d.chain.map(c => `
+      <tr>
+        <td>${esc(c.underlying)}</td>
+        <td>${esc(c.expiry)}</td>
+        <td>${c.strike}</td>
+        <td><span class="badge ${c.opt_type === 'CE' ? 'BUY' : 'SELL'}">${c.opt_type}</span></td>
+        <td>${c.ltp ? inr2(c.ltp) : "—"}</td>
+        <td>${c.oi ? Number(c.oi).toLocaleString("en-IN") : "—"}</td>
+      </tr>`).join("");
+  } catch (e) {}
+}
+
+function freshnessLabel(iso) {
+  if (!iso) return '<span class="meta">never matched</span>';
+  const days = (Date.now() - new Date(iso).getTime()) / 86400000;
+  const c = days > 30 ? "neg" : (days > 7 ? "" : "pos");
+  return `<span class="${c}">${esc(iso.slice(0,16).replace("T"," "))} (${days.toFixed(1)}d ago)</span>`;
+}
+
+async function refreshCycles() {
+  try {
+    const d = await (await fetch("/api/cycles?limit=100")).json();
+    const body = document.getElementById("cyclesBody");
+    if (!d.cycles || !d.cycles.length) { body.innerHTML = '<tr><td class="empty" colspan="10">No cycles logged yet</td></tr>'; return; }
+    body.innerHTML = d.cycles.map(c => `
+      <tr>
+        <td>${esc((c.ts||"").slice(11,19))}</td>
+        <td>${esc(c.phase||"—")}</td>
+        <td>${esc(c.regime||"—")}</td>
+        <td>${esc(c.flow_bias||"—")}</td>
+        <td>${esc(c.entry_mode||"—")}</td>
+        <td>${esc(c.sentiment_action||"—")}${(c.sentiment_targets&&c.sentiment_targets.length)?" ["+esc(c.sentiment_targets.join(","))+"]":""}</td>
+        <td>${(c.theme_matched&&c.theme_matched.length)?esc(c.theme_matched.join(", ")):"—"}</td>
+        <td>${(c.technical_confirmed&&c.technical_confirmed.length)?esc(c.technical_confirmed.join(", ")):"—"}</td>
+        <td>${(c.technical_vetoed&&c.technical_vetoed.length)?esc(c.technical_vetoed.map(v=>Array.isArray(v)?v[0]:v).join(", ")):"—"}</td>
+        <td class="wrap">${esc(c.note||"")}</td>
+      </tr>`).join("");
+  } catch (e) {}
+}
+
+async function refreshThemes() {
+  try {
+    const d = await (await fetch("/api/themes")).json();
+    const body = document.getElementById("themesBody");
+    if (!d.themes || !d.themes.length) { body.innerHTML = '<tr><td class="empty" colspan="7">No themes tracked</td></tr>'; return; }
+    body.innerHTML = d.themes.map(t => `
+      <tr>
+        <td>${esc(t.slug)}</td>
+        <td>${esc(t.source||"—")}</td>
+        <td>${t.discovered_at ? esc(t.discovered_at.slice(0,16).replace("T"," ")) : "—"}</td>
+        <td>${freshnessLabel(t.last_seen_at)}</td>
+        <td class="wrap">${esc((t.keywords||[]).join(", "))}</td>
+        <td class="wrap">${esc((t.beneficiary_symbols||[]).join(", ")) || "—"}</td>
+        <td class="wrap">${esc((t.vulnerable_symbols||[]).join(", ")) || "—"}</td>
+      </tr>`).join("");
+  } catch (e) {}
+}
+
+loadUniverse();
+refreshState(); refreshFills(); refreshChart(); refreshLog(); renderWatch();
+setInterval(refreshState, 1500);
+setInterval(renderWatch, 2500);
+setInterval(refreshLog, 5000);
+setInterval(refreshFills, 5000);
+setInterval(refreshChart, 8000);
+setInterval(() => { if (activeTab === "data") { refreshCycles(); refreshThemes(); refreshOptions(); } }, 6000);
+</script>
+</body>
+</html>

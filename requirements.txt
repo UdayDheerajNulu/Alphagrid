@@ -1,0 +1,11 @@
+smartapi-python
+websocket-client
+feedparser
+pydantic>=2.0.0
+ollama
+pyotp
+requests[socks]
+logzero
+python-dotenv
+fastapi
+uvicorn
